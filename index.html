@@ -128,6 +128,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
   // Posledni stav, ktery jsme opravdu vykreslili. Bez nej kazdych 15 s pretecou
   // nacteni bez zmeny a pruhy ve zbricich najedou znova od nuly.
   var naposledy="";
+  // Oběť se dokola opakuje, takže přežije i obnovu stránky. Kopáč ne – ten je na jeden zápis.
+  var LAST="kopance:victim";
   var $=function(id){return document.getElementById(id)};
   // Popisek je všude bílý, proto je každá barva pruhu taktm, aby na ní bílá obstála
   // kontrastem aspoň 4.5:1 (kontrola: test/kontrast).
@@ -143,6 +145,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
       .catch(function(){setStatus("Data se nepodařilo načíst. Zkusím to znovu.",true);if(!naposledy){["rk","rv","log"].forEach(function(id){$(id).innerHTML='<li class="empty">Načtení se nepovedlo.</li>'});}});
   }
 
+  function loadObet(){try{var v=localStorage.getItem(LAST);if(v)$("victim").value=v;}catch(e){}}
   function nowLocal(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
   function fmt(t){var d=new Date(t);return isNaN(d)?t:d.toLocaleString("cs-CZ",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});}
   function norm(s){return s.trim().replace(/\s+/g," ");}
@@ -232,6 +235,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
     ev.preventDefault();
     var e={kicker:norm($("kicker").value),victim:norm($("victim").value),time:$("time").value,place:norm($("place").value)};
     if(!e.kicker||!e.victim||!e.place)return;
+    try{localStorage.setItem(LAST,e.victim);}catch(x){}
     var btn=ev.target.querySelector("button");btn.disabled=true;
     fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(e)})
       // Potvrzeni az po load() – load si pri uspechu hlasku maze samo, tak by se hned
@@ -266,7 +270,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 
   // Zadne uvodni render() – kresli se az po datech, jinak se na vterinu ukaze "Prazdno".
   $("time").value=nowLocal();
-  load();
+  loadObet();load();
   setInterval(load,15000);
 })();
 </script>

@@ -124,8 +124,6 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 (function(){
-  // Kopáč se opakuje, oběť skoro vždy zůstává „Já" – pamatujeme si proto kopáče.
-  var LAST="kopance:kicker";
   var entries=[];
   // Posledni stav, ktery jsme opravdu vykreslili. Bez nej kazdych 15 s pretecou
   // nacteni bez zmeny a pruhy ve zbricich najedou znova od nuly.
@@ -137,7 +135,6 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 
   // Druhý argument značí chybu – ta ma jinou barbu pruhu nez potvrzení po zápisu.
   function setStatus(t,chyba){var s=$("status");s.textContent=t;s.className=chyba?"hlaska chyba":"hlaska";}
-  function loadKicker(){try{var v=localStorage.getItem(LAST);if(v)$("kicker").value=v;}catch(e){}}
   function load(){
     return fetch("/api/entries",{cache:"no-store"})
       .then(function(r){if(!r.ok)throw 0;return r.json();})
@@ -235,21 +232,19 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
     ev.preventDefault();
     var e={kicker:norm($("kicker").value),victim:norm($("victim").value),time:$("time").value,place:norm($("place").value)};
     if(!e.kicker||!e.victim||!e.place)return;
-    try{localStorage.setItem(LAST,e.kicker);}catch(x){}
     var btn=ev.target.querySelector("button");btn.disabled=true;
     fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(e)})
       // Potvrzeni az po load() – load si pri uspechu hlasku maze samo, tak by se hned
       // smazalo. Potvrzuje se tim, co vrátil server, ne tim, co bylo ve formuláři.
       .then(function(r){if(!r.ok)throw 0;return r.json();})
       .then(function(z){
-        // Kopáč i místo zůstávají vylezený (ten samí člověk kopá většinou znova),
-        // oběť se vrací na „Já" a čas na současné.
-        $("victim").value="Já";$("time").value=nowLocal();
+        // Kopac se maze (je na jeden zapsani), obet a misto zůstavaj, protoze ty se
+        // dokola opakujou. Cas skočí na soucasne.
+        $("kicker").value="";$("time").value=nowLocal();
         return load().then(function(){setStatus("Zapsáno: "+veta(z)+".");});
       })
       .catch(function(){setStatus("Zápis se nepovedl. Zkus to znovu.",true);})
-      // Kopáč zůstal předvyplněný a je vybraný, takže přepsat ho znamená jeden úder.
-      .then(function(){btn.disabled=false;$("kicker").focus();if($("kicker").select)$("kicker").select();});
+      .then(function(){btn.disabled=false;$("kicker").focus();});
   });
 
   // Přepínač vlevo dole: dokud si člověk nic nezvolí, jde appka podle systému.
@@ -271,7 +266,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 
   // Zadne uvodni render() – kresli se az po datech, jinak se na vterinu ukaze "Prazdno".
   $("time").value=nowLocal();
-  loadKicker();load();
+  load();
   setInterval(load,15000);
 })();
 </script>

@@ -62,12 +62,10 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 .who{font-weight:600}
 .meta{color:var(--muted);font-size:.88rem}
 .del{background:none;border:2px solid var(--line);color:var(--muted);border-radius:10px;padding:4px 10px;font:inherit;font-size:.85rem;cursor:pointer}
-.del:hover{color:var(--danger);border-color:var(--danger)}
+.del:hover,.del[data-potvrd="1"]{color:var(--danger);border-color:var(--danger)}
 .nastroj-dolu{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:5}
 .rezim{font:inherit;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;gap:7px;background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:9px 15px;cursor:pointer}
 .rezim:active{transform:scale(.96)}
-.tools{display:flex;justify-content:flex-end;margin-top:14px}
-.tools .del{border-style:dashed}
 @media (max-width:700px){form,.ranks{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.bar i,.btn{transition:none}}
 </style>
@@ -123,7 +121,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 
 <script>
 (function(){
-  var KEY="kopance:v1", LAST="kopance:victim";
+  var LAST="kopance:victim";
   var entries=[];
   // Posledni stav, ktery jsme opravdu vykreslili. Bez nej kazdych 15 s pretecou
   // nacteni bez zmeny a pruhy ve zbricich najedou znova od nuly.
@@ -146,6 +144,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
   function nowLocal(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
   function fmt(t){var d=new Date(t);return isNaN(d)?t:d.toLocaleString("cs-CZ",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});}
   function norm(s){return s.trim().replace(/\s+/g," ");}
+  // Veta se záznamem – stejná pro výpis i pro potvrzení po zápisu.
+  function veta(e){return e.kicker+" kopl*a "+e.victim;}
   // Stejne razeni jako api/entries.js, aby predepsat na jinem prohlizeci vypadalo stejne.
   function srovnej(a,b){return a.time===b.time?(a.id<b.id?-1:a.id>b.id?1:0):(a.time<b.time?1:-1);}
 
@@ -191,7 +191,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
     entries.slice().sort(srovnej).forEach(function(e){
       var li=document.createElement("li");
       var box=document.createElement("div");
-      var w=document.createElement("div");w.className="who";w.textContent=e.kicker+" kopl*a "+e.victim;
+      var w=document.createElement("div");w.className="who";w.textContent=veta(e);
       var m=document.createElement("div");m.className="meta";m.textContent=fmt(e.time)+", "+e.place;
       box.appendChild(w);box.appendChild(m);
       var d=document.createElement("button");d.className="del";d.type="button";d.textContent="Smazat";
@@ -199,7 +199,22 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
       d.setAttribute("aria-label","Smazat kopanec: "+e.kicker+" – "+e.victim);
       // Po lokalnim odebrani uz vykresleny stav nesedi na server, tak nesmime povazovat
       // predchozi odpoved za aktualni - jinak by se radek pri nezdaru smazani nevratil.
-      d.onclick=function(){naposledy="";entries=entries.filter(function(x){return x.id!==e.id});render();fetch("/api/entries?id="+encodeURIComponent(e.id),{method:"DELETE"}).then(load).catch(function(){setStatus("Smazání se nepovedlo.");load();});};
+      // Smazani je bez navratu, tak prvni klik jen zepta a teprve druhe maze. Po ctyrech
+      // vterinach se tlacitko samo vrati, kdyz na druhy klik nikdo neceka.
+      var pripraveno=false;
+      function zpet(){pripraveno=false;d.textContent="Smazat";d.removeAttribute("data-potvrd");d.setAttribute("aria-label","Smazat kopanec: "+e.kicker+" – "+e.victim);}
+      d.onclick=function(){
+        if(!pripraveno){
+          pripraveno=true;d.textContent="Opravdu?";d.setAttribute("data-potvrd","1");
+          d.removeAttribute("aria-label"); // ať čtečka řekne to samé co vidíš
+          setTimeout(zpet,4000);
+          return;
+        }
+        // Po lokalnim odebrani uz vykresleny stav nesedi na server, tak nesmime povazovat
+        // predchozi odpoved za aktualni - jinak by se radek pri nezdaru smazani nevratil.
+        naposledy="";entries=entries.filter(function(x){return x.id!==e.id});render();
+        fetch("/api/entries?id="+encodeURIComponent(e.id),{method:"DELETE"}).then(load).catch(function(){setStatus("Smazání se nepovedlo.");load();});
+      };
       li.appendChild(box);li.appendChild(d);log.appendChild(li);
     });
 
@@ -218,7 +233,9 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
     try{localStorage.setItem(LAST,e.victim);}catch(x){}
     var btn=ev.target.querySelector("button");btn.disabled=true;
     fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(e)})
-      .then(function(r){if(!r.ok)throw 0;$("kicker").value="";$("place").value="";$("time").value=nowLocal();setStatus("");return load();})
+      // Potvrzeni az po load() – load si pri uspechu hlasku maze samo, tak by tu kratkou
+      // chvili po zapisu nebylo videt.
+      .then(function(r){if(!r.ok)throw 0;$("kicker").value="";$("place").value="";$("time").value=nowLocal();return load().then(function(){setStatus("Zapsáno: "+veta(e)+".");});})
       .catch(function(){setStatus("Zápis se nepovedl. Zkus to znovu.");})
       .then(function(){btn.disabled=false;$("kicker").focus();});
   });

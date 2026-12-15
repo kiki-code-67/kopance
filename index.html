@@ -117,6 +117,9 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 (function(){
   var KEY="kopance:v1", LAST="kopance:victim";
   var entries=[];
+  // Posledni stav, ktery jsme opravdu vykreslili. Bez nej kazdych 15 s pretecou
+  // nacteni bez zmeny a pruhy ve zbricich najedou znova od nuly.
+  var naposledy="";
   var $=function(id){return document.getElementById(id)};
   var colors=["var(--b1)","var(--b2)","var(--b3)","var(--b4)","var(--b5)"];
 
@@ -125,7 +128,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
   function load(){
     return fetch("/api/entries",{cache:"no-store"})
       .then(function(r){if(!r.ok)throw 0;return r.json();})
-      .then(function(a){entries=a;setStatus("");render();})
+      .then(function(a){var s=JSON.stringify(a);if(s===naposledy){setStatus("");return;}naposledy=s;entries=a;setStatus("");render();})
       .catch(function(){setStatus("Data se nepodařilo načíst. Zkusím to znovu.");});
   }
 
@@ -180,9 +183,11 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
       var m=document.createElement("div");m.className="meta";m.textContent=fmt(e.time)+", "+e.place;
       box.appendChild(w);box.appendChild(m);
       var d=document.createElement("button");d.className="del";d.type="button";d.textContent="Smazat";
-      // Ve labelu je '*' vynechane, čtečka by z něj měla „hvězdička".
+      // Ve labelu je '*' vynechane, ctecka obrazovky by z nej melala „hvezdicka".
       d.setAttribute("aria-label","Smazat kopanec: "+e.kicker+" – "+e.victim);
-      d.onclick=function(){entries=entries.filter(function(x){return x.id!==e.id});render();fetch("/api/entries?id="+encodeURIComponent(e.id),{method:"DELETE"}).then(load).catch(function(){setStatus("Smazání se nepovedlo.");load();});};
+      // Po lokalnim odebrani uz vykresleny stav nesedi na server, tak nesmime povazovat
+      // predchozi odpoved za aktualni - jinak by se radek pri nezdaru smazani nevratil.
+      d.onclick=function(){naposledy="";entries=entries.filter(function(x){return x.id!==e.id});render();fetch("/api/entries?id="+encodeURIComponent(e.id),{method:"DELETE"}).then(load).catch(function(){setStatus("Smazání se nepovedlo.");load();});};
       li.appendChild(box);li.appendChild(d);log.appendChild(li);
     });
 

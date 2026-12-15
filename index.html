@@ -12,7 +12,7 @@
 :root{
   --bg:#f4dcc8; --surface:#fbefe3; --ink:#2f1d47; --muted:#7a6585; --line:#dcbfa6;
   --accent:#7a2e8e; --accent-ink:#fff; --danger:#c2412f;
-  --b1:#5b1f78; --b2:#8e3a8f; --b3:#c0577a; --b4:#d9a24a; --b5:#b9c24a;
+  --b1:#5b1f78; --b2:#8e3a8f; --b3:#b85475; --b4:#967033; --b5:#757a2f;
   box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
   color-scheme:light;
 }
@@ -20,13 +20,13 @@
   :root:not([data-theme="light"]){
     --bg:#1f1530; --surface:#2b1e41; --ink:#f3e6ff; --muted:#a995bd; --line:#443162;
     --accent:#c48ae0; --accent-ink:#1f1530; --danger:#ff7b66;
-    --b1:#a45ac8; --b2:#c0577a; --b3:#e07a5f; --b4:#e0b24f; --b5:#c4cf55; color-scheme:dark;
+    --b1:#9d56c0; --b2:#b85475; --b3:#b1604b; --b4:#8f7233; --b5:#747a32; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#1f1530; --surface:#2b1e41; --ink:#f3e6ff; --muted:#a995bd; --line:#443162;
   --accent:#c48ae0; --accent-ink:#1f1530; --danger:#ff7b66;
-  --b1:#a45ac8; --b2:#c0577a; --b3:#e07a5f; --b4:#e0b24f; --b5:#c4cf55; color-scheme:dark;
+  --b1:#9d56c0; --b2:#b85475; --b3:#b1604b; --b4:#8f7233; --b5:#747a32; color-scheme:dark;
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:border-box}
@@ -53,15 +53,19 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 .pos{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;color:var(--muted);text-align:right}
 .bar{position:relative;background:var(--bg);border-radius:10px;height:34px;overflow:hidden}
 .bar i{position:absolute;inset:0 auto 0 0;border-radius:10px;transition:width .45s cubic-bezier(.2,.8,.2,1)}
-.bar span{position:relative;z-index:1;line-height:34px;padding-left:10px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.bar span{position:relative;z-index:1;line-height:34px;padding-left:10px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .cnt{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:1.2rem;min-width:2ch;text-align:right}
 .empty{color:var(--muted);margin:0}
+.rank li.empty{display:block}
 .log{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .log li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 12px;background:var(--bg);border-radius:12px;border-left:6px solid var(--b2)}
 .who{font-weight:600}
 .meta{color:var(--muted);font-size:.88rem}
 .del{background:none;border:2px solid var(--line);color:var(--muted);border-radius:10px;padding:4px 10px;font:inherit;font-size:.85rem;cursor:pointer}
 .del:hover{color:var(--danger);border-color:var(--danger)}
+.nastroj-dolu{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:5}
+.rezim{font:inherit;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;gap:7px;background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:9px 15px;cursor:pointer}
+.rezim:active{transform:scale(.96)}
 .tools{display:flex;justify-content:flex-end;margin-top:14px}
 .tools .del{border-style:dashed}
 @media (max-width:700px){form,.ranks{grid-template-columns:1fr}}
@@ -99,19 +103,23 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
   <div class="ranks">
     <section class="panel" aria-labelledby="h-k">
       <h2 id="h-k">Nejvíc kopal</h2>
-      <ol class="rank" id="rk"></ol>
+      <ol class="rank" id="rk"><li class="empty">Načítám…</li></ol>
     </section>
     <section class="panel" aria-labelledby="h-v">
       <h2 id="h-v">Nejvíc kopnutý</h2>
-      <ol class="rank" id="rv"></ol>
+      <ol class="rank" id="rv"><li class="empty">Načítám…</li></ol>
     </section>
   </div>
 
   <section class="panel" aria-labelledby="h-l">
     <h2 id="h-l">Všechny kopance</h2>
-    <ul class="log" id="log"></ul>
+    <ul class="log" id="log"><li class="empty">Načítám…</li></ul>
   </section>
 </main>
+
+<div class="nastroj-dolu">
+  <button class="rezim" id="rezim" type="button" title="Přepnout vzhled aplikace"></button>
+</div>
 
 <script>
 (function(){
@@ -121,7 +129,9 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
   // nacteni bez zmeny a pruhy ve zbricich najedou znova od nuly.
   var naposledy="";
   var $=function(id){return document.getElementById(id)};
-  var colors=["var(--b1)","var(--b2)","var(--b3)","var(--b4)","var(--b5)"];
+  // Popisek je všude bílý, proto je každá barva pruhu taktm, aby na ní bílá obstála
+  // kontrastem aspoň 4.5:1 (kontrola: test/kontrast).
+  var barvy=["var(--b1)","var(--b2)","var(--b3)","var(--b4)","var(--b5)"];
 
   function setStatus(t){$("status").textContent=t;}
   function loadVictim(){try{var v=localStorage.getItem(LAST);if(v)$("victim").value=v;}catch(e){}}
@@ -129,7 +139,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
     return fetch("/api/entries",{cache:"no-store"})
       .then(function(r){if(!r.ok)throw 0;return r.json();})
       .then(function(a){var s=JSON.stringify(a);if(s===naposledy){setStatus("");return;}naposledy=s;entries=a;setStatus("");render();})
-      .catch(function(){setStatus("Data se nepodařilo načíst. Zkusím to znovu.");});
+      // Dokud nebylo vykresleno vubec, nesmi pod placeholderem zustat "Nacitam…".
+      .catch(function(){setStatus("Data se nepodařilo načíst. Zkusím to znovu.");if(!naposledy){["rk","rv","log"].forEach(function(id){$(id).innerHTML='<li class="empty">Načtení se nepovedlo.</li>'});}});
   }
 
   function nowLocal(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
@@ -146,13 +157,14 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 
   function renderRank(el,list){
     el.innerHTML="";
-    if(!list.length){var p=document.createElement("li");p.className="empty";p.style.display="block";p.textContent="Zatím nikdo. Zapiš první kopanec.";el.appendChild(p);return;}
+    if(!list.length){var p=document.createElement("li");p.className="empty";p.textContent="Zatím nikdo. Zapiš první kopanec.";el.appendChild(p);return;}
     var max=list[0].n;
     list.slice(0,10).forEach(function(x,i){
+      var n=Math.min(i,barvy.length-1);
       var li=document.createElement("li");
       var pos=document.createElement("span");pos.className="pos";pos.textContent=(i+1)+".";
       var bar=document.createElement("div");bar.className="bar";
-      var fill=document.createElement("i");fill.style.background=colors[Math.min(i,colors.length-1)];fill.style.width="0%";
+      var fill=document.createElement("i");fill.style.background=barvy[n];fill.style.width="0%";
       var nm=document.createElement("span");nm.textContent=x.name;
       bar.appendChild(fill);bar.appendChild(nm);
       var c=document.createElement("span");c.className="cnt";c.textContent=x.n+"×";
@@ -183,7 +195,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
       var m=document.createElement("div");m.className="meta";m.textContent=fmt(e.time)+", "+e.place;
       box.appendChild(w);box.appendChild(m);
       var d=document.createElement("button");d.className="del";d.type="button";d.textContent="Smazat";
-      // Ve labelu je '*' vynechane, ctecka obrazovky by z nej melala „hvezdicka".
+      // Ve labelu je '*' vynechane, ctecka obrazovky by z nej mela „hvezdicka".
       d.setAttribute("aria-label","Smazat kopanec: "+e.kicker+" – "+e.victim);
       // Po lokalnim odebrani uz vykresleny stav nesedi na server, tak nesmime povazovat
       // predchozi odpoved za aktualni - jinak by se radek pri nezdaru smazani nevratil.
@@ -211,8 +223,26 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
       .then(function(){btn.disabled=false;$("kicker").focus();});
   });
 
+  // Přepínač vlevo dole: dokud si člověk nic nezvolí, jde appka podle systému.
+  var REZIM="kopance:rezim";
+  var system=window.matchMedia?window.matchMedia("(prefers-color-scheme:dark)"):{matches:false};
+  function volbaRezimu(){var h=null;try{h=localStorage.getItem(REZIM);}catch(e){}return h==="dark"||h==="light"?h:null;}
+  function jeTmavy(){var v=volbaRezimu();return v?v==="dark":system.matches;}
+  function pouzRezim(){
+    var v=volbaRezimu();
+    if(v)document.documentElement.setAttribute("data-theme",v);else document.documentElement.removeAttribute("data-theme");
+    $("rezim").textContent=jeTmavy()?"☀  Světlý režim":"☾  Tmavý režim";
+  }
+  $("rezim").onclick=function(){
+    try{localStorage.setItem(REZIM,jeTmavy()?"light":"dark");}catch(e){}
+    pouzRezim();
+  };
+  if(system.addEventListener)system.addEventListener("change",function(){if(!volbaRezimu())pouzRezim();});
+  pouzRezim();
+
+  // Zadne uvodni render() – kresli se az po datech, jinak se na vterinu ukaze "Prazdno".
   $("time").value=nowLocal();
-  loadVictim();render();load();
+  loadVictim();load();
   setInterval(load,15000);
 })();
 </script>

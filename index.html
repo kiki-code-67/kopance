@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kdo mě kolikrát kopl</title>
+<meta name="claude:search" content="Česká aplikace na evidenci kopanců. Zapisuješ, kdo koho kopl, kdy a kde, a stránka sestaví žebříčky nejčastějších kopáčů a nejvíc kopnutých lidí. Vzhled v barvách modřin na barvě náplasti. Podobné deníku křivd nebo skóre tabulce pro partu kamarádů.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4dcc8; --surface:#fbefe3; --ink:#2f1d47; --muted:#7a6585; --line:#dcbfa6;
+  --accent:#7a2e8e; --accent-ink:#fff; --danger:#c2412f;
+  --b1:#5b1f78; --b2:#8e3a8f; --b3:#c0577a; --b4:#d9a24a; --b5:#b9c24a;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#1f1530; --surface:#2b1e41; --ink:#f3e6ff; --muted:#a995bd; --line:#443162;
+    --accent:#c48ae0; --accent-ink:#1f1530; --danger:#ff7b66;
+    --b1:#a45ac8; --b2:#c0577a; --b3:#e07a5f; --b4:#e0b24f; --b5:#c4cf55; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1f1530; --surface:#2b1e41; --ink:#f3e6ff; --muted:#a995bd; --line:#443162;
+  --accent:#c48ae0; --accent-ink:#1f1530; --danger:#ff7b66;
+  --b1:#a45ac8; --b2:#c0577a; --b3:#e07a5f; --b4:#e0b24f; --b5:#c4cf55; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Figtree,system-ui,sans-serif;font-size:16px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 18px 60px}
+h1{font-family:"Bricolage Grotesque",Impact,sans-serif;font-weight:800;font-size:clamp(2.4rem,8vw,4.6rem);line-height:.95;margin:0 0 8px;letter-spacing:-.02em}
+h1 span{display:inline-block;transform:rotate(-3deg);background:var(--accent);color:var(--accent-ink);padding:0 .18em;border-radius:.12em}
+.sub{color:var(--muted);margin:0 0 26px;max-width:46ch}
+h2{font-family:"Bricolage Grotesque",Georgia,sans-serif;font-weight:800;font-size:1.35rem;margin:0 0 12px}
+.panel{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.9rem}
+input{font:inherit;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-width:0}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.full{grid-column:1/-1}
+.btn{font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 18px;background:var(--accent);color:var(--accent-ink);cursor:pointer;transition:transform .12s}
+.btn:active{transform:scale(.96) rotate(-1deg)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}
+.chip{background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.92rem}
+.chip b{font-family:"Bricolage Grotesque",sans-serif;font-size:1.1rem}
+.ranks{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.rank li{display:grid;grid-template-columns:1.6rem 1fr auto;gap:8px;align-items:center}
+.pos{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;color:var(--muted);text-align:right}
+.bar{position:relative;background:var(--bg);border-radius:10px;height:34px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:10px;transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.bar span{position:relative;z-index:1;line-height:34px;padding-left:10px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.cnt{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:1.2rem;min-width:2ch;text-align:right}
+.empty{color:var(--muted);margin:0}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.log li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 12px;background:var(--bg);border-radius:12px;border-left:6px solid var(--b2)}
+.who{font-weight:600}
+.meta{color:var(--muted);font-size:.88rem}
+.del{background:none;border:2px solid var(--line);color:var(--muted);border-radius:10px;padding:4px 10px;font:inherit;font-size:.85rem;cursor:pointer}
+.del:hover{color:var(--danger);border-color:var(--danger)}
+.tools{display:flex;justify-content:flex-end;margin-top:14px}
+.tools .del{border-style:dashed}
+@media (max-width:700px){form,.ranks{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.bar i,.btn{transition:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Kdo mě <span>kolikrát</span> kopl</h1>
+  <p class="sub">Zapiš každý kopanec: kdo, koho, kdy a kde. Žebříčky se sestaví samy a vidí je všichni stejně.</p>
+  <p class="meta" id="status" role="status"></p>
+
+  <section class="panel" aria-labelledby="h-new">
+    <h2 id="h-new">Nový kopanec</h2>
+    <form id="f" autocomplete="off">
+      <label>Kdo kopl
+        <input id="kicker" required maxlength="40" list="names" placeholder="např. Honza">
+      </label>
+      <label>Kdo byl kopnut
+        <input id="victim" required maxlength="40" list="names" value="Já">
+      </label>
+      <label>Kdy
+        <input id="time" type="datetime-local" required>
+      </label>
+      <label>Kde
+        <input id="place" required maxlength="60" list="places" placeholder="např. hospoda, škola, dvorek">
+      </label>
+      <button class="btn full" type="submit">Zapsat kopanec</button>
+    </form>
+    <datalist id="names"></datalist><datalist id="places"></datalist>
+  </section>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="ranks">
+    <section class="panel" aria-labelledby="h-k">
+      <h2 id="h-k">Nejvíc kopal</h2>
+      <ol class="rank" id="rk"></ol>
+    </section>
+    <section class="panel" aria-labelledby="h-v">
+      <h2 id="h-v">Nejvíc kopnutý</h2>
+      <ol class="rank" id="rv"></ol>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="h-l">
+    <h2 id="h-l">Všechny kopance</h2>
+    <ul class="log" id="log"></ul>
+  </section>
+</main>
+
+<script>
+(function(){
+  var KEY="kopance:v1", LAST="kopance:victim";
+  var entries=[];
+  var $=function(id){return document.getElementById(id)};
+  var colors=["var(--b1)","var(--b2)","var(--b3)","var(--b4)","var(--b5)"];
+
+  function setStatus(t){$("status").textContent=t;}
+  function loadVictim(){try{var v=localStorage.getItem(LAST);if(v)$("victim").value=v;}catch(e){}}
+  function load(){
+    return fetch("/api/entries",{cache:"no-store"})
+      .then(function(r){if(!r.ok)throw 0;return r.json();})
+      .then(function(a){entries=a;setStatus("");render();})
+      .catch(function(){setStatus("Data se nepodařilo načíst. Zkusím to znovu.");});
+  }
+
+  function nowLocal(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
+  function fmt(t){var d=new Date(t);return isNaN(d)?t:d.toLocaleString("cs-CZ",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});}
+  function norm(s){return s.trim().replace(/\s+/g," ");}
+
+  function tally(field){
+    var m={};
+    entries.forEach(function(e){var k=e[field];var key=k.toLowerCase();if(!m[key])m[key]={name:k,n:0};m[key].n++;});
+    return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name,"cs")});
+  }
+
+  function renderRank(el,list){
+    el.innerHTML="";
+    if(!list.length){var p=document.createElement("li");p.className="empty";p.style.display="block";p.textContent="Zatím nikdo. Zapiš první kopanec.";el.appendChild(p);return;}
+    var max=list[0].n;
+    list.slice(0,10).forEach(function(x,i){
+      var li=document.createElement("li");
+      var pos=document.createElement("span");pos.className="pos";pos.textContent=(i+1)+".";
+      var bar=document.createElement("div");bar.className="bar";
+      var fill=document.createElement("i");fill.style.background=colors[Math.min(i,colors.length-1)];fill.style.width="0%";
+      var nm=document.createElement("span");nm.textContent=x.name;
+      bar.appendChild(fill);bar.appendChild(nm);
+      var c=document.createElement("span");c.className="cnt";c.textContent=x.n+"×";
+      li.appendChild(pos);li.appendChild(bar);li.appendChild(c);el.appendChild(li);
+      requestAnimationFrame(function(){requestAnimationFrame(function(){fill.style.width=Math.max(8,x.n/max*100)+"%";});});
+    });
+  }
+
+  function chip(label,val){var d=document.createElement("div");d.className="chip";d.appendChild(document.createTextNode(label+" "));var b=document.createElement("b");b.textContent=val;d.appendChild(b);return d;}
+
+  function render(){
+    var st=$("stats");st.innerHTML="";
+    st.appendChild(chip("Kopanců celkem",entries.length));
+    if(entries.length){
+      var pl={};entries.forEach(function(e){var k=e.place.toLowerCase();pl[k]=pl[k]||{n:0,name:e.place};pl[k].n++;});
+      var top=Object.keys(pl).map(function(k){return pl[k]}).sort(function(a,b){return b.n-a.n})[0];
+      st.appendChild(chip("Nejhorší místo",top.name+" ("+top.n+"×)"));
+    }
+    renderRank($("rk"),tally("kicker"));
+    renderRank($("rv"),tally("victim"));
+
+    var log=$("log");log.innerHTML="";
+    if(!entries.length){var li=document.createElement("li");li.className="empty";li.style.display="block";li.textContent="Prázdno. Vyplň formulář nahoře a zapiš první kopanec.";log.appendChild(li);}
+    entries.slice().sort(function(a,b){return a.time<b.time?1:-1}).forEach(function(e){
+      var li=document.createElement("li");
+      var box=document.createElement("div");
+      var w=document.createElement("div");w.className="who";w.textContent=e.kicker+" kopl "+e.victim;
+      var m=document.createElement("div");m.className="meta";m.textContent=fmt(e.time)+", "+e.place;
+      box.appendChild(w);box.appendChild(m);
+      var d=document.createElement("button");d.className="del";d.type="button";d.textContent="Smazat";
+      d.setAttribute("aria-label","Smazat kopanec: "+e.kicker+" kopl "+e.victim);
+      d.onclick=function(){entries=entries.filter(function(x){return x.id!==e.id});render();fetch("/api/entries?id="+encodeURIComponent(e.id),{method:"DELETE"}).then(load).catch(function(){setStatus("Smazání se nepovedlo.");load();});};
+      li.appendChild(box);li.appendChild(d);log.appendChild(li);
+    });
+
+    fillList("names",entries.reduce(function(a,e){return a.concat([e.kicker,e.victim])},["Já"]));
+    fillList("places",entries.map(function(e){return e.place}));
+  }
+  function fillList(id,arr){
+    var seen={},dl=$(id);dl.innerHTML="";
+    arr.forEach(function(v){var k=v.toLowerCase();if(seen[k])return;seen[k]=1;var o=document.createElement("option");o.value=v;dl.appendChild(o);});
+  }
+
+  $("f").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var e={kicker:norm($("kicker").value),victim:norm($("victim").value),time:$("time").value,place:norm($("place").value)};
+    if(!e.kicker||!e.victim||!e.place)return;
+    try{localStorage.setItem(LAST,e.victim);}catch(x){}
+    var btn=ev.target.querySelector("button");btn.disabled=true;
+    fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(e)})
+      .then(function(r){if(!r.ok)throw 0;$("kicker").value="";$("place").value="";$("time").value=nowLocal();setStatus("");return load();})
+      .catch(function(){setStatus("Zápis se nepovedl. Zkus to znovu.");})
+      .then(function(){btn.disabled=false;$("kicker").focus();});
+  });
+
+  $("time").value=nowLocal();
+  loadVictim();render();load();
+  setInterval(load,15000);
+})();
+</script>
+</body>
+</html>

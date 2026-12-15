@@ -35,6 +35,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:Figtree,system-u
 h1{font-family:"Bricolage Grotesque",Impact,sans-serif;font-weight:800;font-size:clamp(2.4rem,8vw,4.6rem);line-height:.95;margin:0 0 8px;letter-spacing:-.02em}
 h1 span{display:inline-block;transform:rotate(-3deg);background:var(--accent);color:var(--accent-ink);padding:0 .18em;border-radius:.12em}
 .sub{color:var(--muted);margin:0 0 26px;max-width:46ch}
+.hlaska{display:none;margin:0 0 18px;padding:11px 15px;border:2px solid var(--accent);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600}
+.hlaska:not(:empty){display:block}
+.hlaska.chyba{border-color:var(--danger);color:var(--danger)}
 h2{font-family:"Bricolage Grotesque",Georgia,sans-serif;font-weight:800;font-size:1.35rem;margin:0 0 12px}
 .panel{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:18px}
 form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -74,7 +77,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 <main class="wrap">
   <h1>Kdo mě <span>kolikrát</span> kopl</h1>
   <p class="sub">Zapiš každý kopanec: kdo, koho, kdy a kde. Žebříčky se sestaví samy a vidí je všichni stejně.</p>
-  <p class="meta" id="status" role="status"></p>
+  <p class="hlaska" id="status" role="status"></p>
 
   <section class="panel" aria-labelledby="h-new">
     <h2 id="h-new">Nový kopanec</h2>
@@ -131,14 +134,15 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
   // kontrastem aspoň 4.5:1 (kontrola: test/kontrast).
   var barvy=["var(--b1)","var(--b2)","var(--b3)","var(--b4)","var(--b5)"];
 
-  function setStatus(t){$("status").textContent=t;}
+  // Druhý argument značí chybu – ta ma jinou barbu pruhu nez potvrzení po zápisu.
+  function setStatus(t,chyba){var s=$("status");s.textContent=t;s.className=chyba?"hlaska chyba":"hlaska";}
   function loadVictim(){try{var v=localStorage.getItem(LAST);if(v)$("victim").value=v;}catch(e){}}
   function load(){
     return fetch("/api/entries",{cache:"no-store"})
       .then(function(r){if(!r.ok)throw 0;return r.json();})
       .then(function(a){var s=JSON.stringify(a);if(s===naposledy){setStatus("");return;}naposledy=s;entries=a;setStatus("");render();})
       // Dokud nebylo vykresleno vubec, nesmi pod placeholderem zustat "Nacitam…".
-      .catch(function(){setStatus("Data se nepodařilo načíst. Zkusím to znovu.");if(!naposledy){["rk","rv","log"].forEach(function(id){$(id).innerHTML='<li class="empty">Načtení se nepovedlo.</li>'});}});
+      .catch(function(){setStatus("Data se nepodařilo načíst. Zkusím to znovu.",true);if(!naposledy){["rk","rv","log"].forEach(function(id){$(id).innerHTML='<li class="empty">Načtení se nepovedlo.</li>'});}});
   }
 
   function nowLocal(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
@@ -213,7 +217,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
         // Po lokalnim odebrani uz vykresleny stav nesedi na server, tak nesmime povazovat
         // predchozi odpoved za aktualni - jinak by se radek pri nezdaru smazani nevratil.
         naposledy="";entries=entries.filter(function(x){return x.id!==e.id});render();
-        fetch("/api/entries?id="+encodeURIComponent(e.id),{method:"DELETE"}).then(load).catch(function(){setStatus("Smazání se nepovedlo.");load();});
+        fetch("/api/entries?id="+encodeURIComponent(e.id),{method:"DELETE"}).then(load).catch(function(){setStatus("Smazání se nepovedlo.",true);load();});
       };
       li.appendChild(box);li.appendChild(d);log.appendChild(li);
     });
@@ -233,10 +237,15 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
     try{localStorage.setItem(LAST,e.victim);}catch(x){}
     var btn=ev.target.querySelector("button");btn.disabled=true;
     fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(e)})
-      // Potvrzeni az po load() – load si pri uspechu hlasku maze samo, tak by tu kratkou
-      // chvili po zapisu nebylo videt.
-      .then(function(r){if(!r.ok)throw 0;$("kicker").value="";$("place").value="";$("time").value=nowLocal();return load().then(function(){setStatus("Zapsáno: "+veta(e)+".");});})
-      .catch(function(){setStatus("Zápis se nepovedl. Zkus to znovu.");})
+      // Potvrzeni az po load() – load si pri uspechu hlasku maze samo, tak by se hned
+      // smazalo. Potvrzuje se tim, co vrátil server, ne tim, co bylo ve formuláři.
+      .then(function(r){if(!r.ok)throw 0;return r.json();})
+      .then(function(z){
+        $("kicker").value="";$("place").value="";$("time").value=nowLocal();
+        PRIDANO=z.id;
+        return load().then(function(){setStatus("Zapsáno: "+veta(z)+".");});
+      })
+      .catch(function(){setStatus("Zápis se nepovedl. Zkus to znovu.",true);})
       .then(function(){btn.disabled=false;$("kicker").focus();});
   });
 

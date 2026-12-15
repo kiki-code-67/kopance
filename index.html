@@ -132,6 +132,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
   function nowLocal(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
   function fmt(t){var d=new Date(t);return isNaN(d)?t:d.toLocaleString("cs-CZ",{day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});}
   function norm(s){return s.trim().replace(/\s+/g," ");}
+  // Stejne razeni jako api/entries.js, aby predepsat na jinem prohlizeci vypadalo stejne.
+  function srovnej(a,b){return a.time===b.time?(a.id<b.id?-1:a.id>b.id?1:0):(a.time<b.time?1:-1);}
 
   function tally(field){
     var m={};
@@ -171,7 +173,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 
     var log=$("log");log.innerHTML="";
     if(!entries.length){var li=document.createElement("li");li.className="empty";li.style.display="block";li.textContent="Prázdno. Vyplň formulář nahoře a zapiš první kopanec.";log.appendChild(li);}
-    entries.slice().sort(function(a,b){return a.time<b.time?1:-1}).forEach(function(e){
+    entries.slice().sort(srovnej).forEach(function(e){
       var li=document.createElement("li");
       var box=document.createElement("div");
       var w=document.createElement("div");w.className="who";w.textContent=e.kicker+" kopl "+e.victim;

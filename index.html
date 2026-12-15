@@ -176,11 +176,12 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
     entries.slice().sort(srovnej).forEach(function(e){
       var li=document.createElement("li");
       var box=document.createElement("div");
-      var w=document.createElement("div");w.className="who";w.textContent=e.kicker+" kopl "+e.victim;
+      var w=document.createElement("div");w.className="who";w.textContent=e.kicker+" kopl*a "+e.victim;
       var m=document.createElement("div");m.className="meta";m.textContent=fmt(e.time)+", "+e.place;
       box.appendChild(w);box.appendChild(m);
       var d=document.createElement("button");d.className="del";d.type="button";d.textContent="Smazat";
-      d.setAttribute("aria-label","Smazat kopanec: "+e.kicker+" kopl "+e.victim);
+      // Ve labelu je '*' vynechane, čtečka by z něj měla „hvězdička".
+      d.setAttribute("aria-label","Smazat kopanec: "+e.kicker+" – "+e.victim);
       d.onclick=function(){entries=entries.filter(function(x){return x.id!==e.id});render();fetch("/api/entries?id="+encodeURIComponent(e.id),{method:"DELETE"}).then(load).catch(function(){setStatus("Smazání se nepovedlo.");load();});};
       li.appendChild(box);li.appendChild(d);log.appendChild(li);
     });
